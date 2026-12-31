@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Doodle Jump — Ultimate Arcade Adventure</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2b2440;font-family:"Comic Sans MS","Chalkboard SE","Segoe Print",system-ui,sans-serif;color:#222}
+#wrap{position:relative;width:min(100vw,calc(100vh*420/740));height:min(100vh,calc(100vw*740/420));margin:auto;top:50%;transform:translateY(-50%);background:#fffdf4;box-shadow:0 0 60px #0008;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.screen{color:#111;position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:18px 16px;overflow-y:auto;background:repeating-linear-gradient(#fffdf4 0 31px,#dbeafe 31px 32px);z-index:5}
+.screen.on{display:flex}
+h1{color:#111;font-size:44px;line-height:.95;margin:18px 0 2px;text-align:center;transform:rotate(-2deg);text-shadow:3px 3px 0 #a7f3d0}
+h1 .j{color:#16a34a} h2{color:#111;margin:6px 0 12px;font-size:28px;transform:rotate(-1deg)}
+.sub{text-align:center;color:#555;margin:4px 0 14px;font-weight:700}
+.btn{color:#111;display:block;width:min(300px,86%);margin:6px auto;padding:13px 16px;border:3px solid #222;border-radius:16px 20px 15px 22px;background:#4ade80;font:inherit;font-size:20px;font-weight:900;cursor:pointer;box-shadow:3px 4px 0 #222;transition:transform .08s}
+.btn:hover{transform:rotate(-1deg) scale(1.03)} .btn:active{transform:translateY(3px);box-shadow:1px 1px 0 #222}
+.btn.alt{background:#fde68a}.btn.blue{background:#93c5fd}.btn.pink{background:#f9a8d4}.btn.white{background:#fff}.btn.small{width:auto;display:inline-block;font-size:15px;padding:8px 13px;margin:4px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px;width:100%;max-width:390px}
+.card{color:#111;border:3px solid #222;border-radius:15px 18px 14px 19px;background:#fff;padding:10px 6px;text-align:center;cursor:pointer;box-shadow:2px 3px 0 #222;font-weight:800}
+.card.sel{background:#bbf7d0;outline:3px solid #16a34a}.card.lock{opacity:.45;cursor:not-allowed}
+.card .big{font-size:30px}.card small{display:block;color:#555;font-weight:700}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;width:100%}
+.pill{color:#111;background:#fff;border:2.5px solid #222;border-radius:999px;padding:5px 12px;font-weight:900;margin:3px;box-shadow:2px 2px 0 #222}
+.list{width:100%;max-width:380px}.item{color:#111;background:#fff;border:2.5px solid #222;border-radius:14px;padding:10px 12px;margin:7px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;box-shadow:2px 2px 0 #222}
+.item small{display:block;color:#555}
+#hud{position:absolute;top:0;left:0;right:0;z-index:4;display:none;justify-content:space-between;align-items:flex-start;padding:10px;pointer-events:none}
+#hud.on{display:flex}.hudbox{color:#111;background:#ffffffd9;border:2.5px solid #222;border-radius:13px;padding:5px 10px;font-weight:900;box-shadow:2px 2px 0 #222}
+#pauseBtn{pointer-events:auto;cursor:pointer;font-size:18px}
+#banner{color:#111;position:absolute;top:16%;left:50%;transform:translateX(-50%) rotate(-2deg);z-index:4;background:#fde68a;border:3px solid #222;border-radius:14px;padding:8px 16px;font-weight:900;font-size:19px;display:none;box-shadow:3px 3px 0 #222;text-align:center;max-width:88%}
+#touchBtns{position:absolute;bottom:14px;left:0;right:0;z-index:4;display:none;justify-content:space-between;padding:0 16px;pointer-events:none}
+#touchBtns.on{display:flex}
+.tbtn{color:#111;pointer-events:auto;width:72px;height:72px;border-radius:50%;border:3px solid #222;background:#ffffffb8;font-size:30px;font-weight:900;box-shadow:2px 3px 0 #222;touch-action:none}
+.stars{font-size:40px;letter-spacing:6px}.note{font-size:13px;color:#555;text-align:center;max-width:360px}
+input[type=range]{width:150px} select{color:#111;font:inherit;font-weight:800;border:2.5px solid #222;border-radius:10px;padding:6px;background:#fff}
+</style></head><body>
+<div id="wrap">
+<canvas id="cv" width="420" height="740" tabindex="0" style="outline:none"></canvas>
+<div id="hud"><div class="hudbox" id="hudLeft">0 m</div><div class="hudbox" id="hudMid">🪙 0</div><button class="hudbox" id="pauseBtn">⏸</button></div>
+<div id="banner"></div>
+<div id="touchBtns"><button class="tbtn" id="leftBtn">◀</button><button class="tbtn" id="rightBtn">▶</button></div>
+<div id="ui"></div>
+</div>
+<script>
+"use strict";
+/* ================= DATA ================= */
+const W=420,H=740;
+const WORLDS=[
+{name:"Green Hills",sky:"#fffdf4",line:"#dbeafe",plat:"#22c55e",accent:"#16a34a",deco:"🌳",boss:"Giant Mushroom Monster",bossEmoji:"🍄",types:["normal","normal","normal","moving","spring"]},
+{name:"Candy Kingdom",sky:"#fff5f7",line:"#fbcfe8",plat:"#ec4899",accent:"#db2777",deco:"🍭",boss:"Candy King",bossEmoji:"🍬",types:["normal","slippery","super","disappearing","moving","spring"]},
+{name:"Frozen Peaks",sky:"#eff6ff",line:"#bfdbfe",plat:"#38bdf8",accent:"#0284c7",deco:"❄️",boss:"Ice Golem",bossEmoji:"🧊",types:["normal","slippery","moving","breaking","spring","cloud"]},
+{name:"Volcanic World",sky:"#fff7ed",line:"#fed7aa",plat:"#f97316",accent:"#c2410c",deco:"🌋",boss:"Lava Dragon",bossEmoji:"🐉",types:["normal","disappearing","breaking","explosive","falling","boost"]},
+{name:"Deep Ocean",sky:"#ecfeff",line:"#a5f3fc",plat:"#06b6d4",accent:"#0e7490",deco:"🪸",boss:"Giant Octopus",bossEmoji:"🐙",types:["normal","cloud","moving","magnetic","spring","sticky"]},
+{name:"Haunted World",sky:"#f5f3ff",line:"#ddd6fe",plat:"#8b5cf6",accent:"#6d28d9",deco:"🏰",boss:"Phantom King",bossEmoji:"👻",types:["normal","invisible","teleport","disappearing","moving","breaking"]},
+{name:"Sky Kingdom",sky:"#f0f9ff",line:"#bae6fd",plat:"#60a5fa",accent:"#2563eb",deco:"☁️",boss:"Sky Guardian",bossEmoji:"🦅",types:["normal","cloud","moving","boost","spring","falling"]},
+{name:"Space Station",sky:"#eef2ff",line:"#c7d2fe",plat:"#6366f1",accent:"#4338ca",deco:"🪐",boss:"Space Commander",bossEmoji:"🛸",types:["normal","moving","teleport","magnetic","super","invisible"]},
+{name:"Alien Planet",sky:"#ecfdf5",line:"#a7f3d0",plat:"#10b981",accent:"#047857",deco:"👽",boss:"Alien Overlord",bossEmoji:"👾",types:["normal","teleport","explosive","magnetic","moving","disappearing"]},
+{name:"Cosmic Dimension",sky:"#fdf4ff",line:"#f5d0fe",plat:"#d946ef",accent:"#a21caf",deco:"✨",boss:"The Cosmic Destroyer",bossEmoji:"🌌",types:["moving","invisible","teleport","explosive","falling","boost","breaking"]}];
+const ZONES=[[0,"Green Hills",0],[1000,"Cloud Kingdom",6],[2500,"Space",7],[5000,"Alien Dimension",8],[8000,"Cosmic Void",9]];
+const CHARACTERS=[
+{name:"Classic Jumper",emoji:"🐸",color:"#4ade80",unlock:"Default",passive:"Balanced"},
+{name:"Robot Jumper",emoji:"🤖",color:"#cbd5e1",unlock:"Reach 500m",passive:"+5% speed"},
+{name:"Alien Jumper",emoji:"👽",color:"#86efac",unlock:"Defeat 25 enemies",passive:"Floatier jumps"},
+{name:"Ninja Jumper",emoji:"🥷",color:"#334155",unlock:"Collect 500 coins",passive:"+8% speed"},
+{name:"Astronaut Jumper",emoji:"🧑‍🚀",color:"#f8fafc",unlock:"Reach 2,500m",passive:"Low-gravity feel"},
+{name:"Ghost Jumper",emoji:"👻",color:"#e2e8f0",unlock:"Clear World 6",passive:"Shield lasts +1 hit"},
+{name:"Dragon Jumper",emoji:"🐲",color:"#fca5a5",unlock:"Defeat 3 bosses",passive:"Higher jumps"},
+{name:"Knight Jumper",emoji:"🛡️",color:"#fcd34d",unlock:"Clear 30 stages",passive:"Starts with shield"},
+{name:"Wizard Jumper",emoji:"🧙",color:"#c4b5fd",unlock:"Collect 25 gems",passive:"Power-ups +25%"},
+{name:"Legendary Jumper",emoji:"👑",color:"#fde68a",unlock:"Reach 8,000m",passive:"Everything +10%"}];
+const UPGRADES=[
+{id:"jump",name:"Jump Power",emoji:"🦘",max:5,base:100,desc:"+3% jump height / level"},
+{id:"speed",name:"Move Speed",emoji:"💨",max:5,base:100,desc:"+4% horizontal speed / level"},
+{id:"duration",name:"Power-up Duration",emoji:"⏳",max:5,base:120,desc:"+10% duration / level"},
+{id:"shield",name:"Starting Shield",emoji:"🛡️",max:1,base:400,desc:"Begin every run shielded"},
+{id:"magnet",name:"Coin Magnet",emoji:"🧲",max:5,base:120,desc:"Coins fly to you from farther"},
+{id:"life",name:"Extra Life",emoji:"❤️",max:2,base:500,desc:"+1 spare life per level"},
+{id:"luck",name:"Lucky Drops",emoji:"🍀",max:5,base:150,desc:"More power-ups appear"}];
+const PLAT_LABEL={normal:"Normal",moving:"Moving",breaking:"Breaking",disappearing:"Vanishing",spring:"Spring",super:"Super Bounce",slippery:"Slippery",sticky:"Sticky",teleport:"Teleport",invisible:"Invisible",falling:"Falling",explosive:"Explosive",magnetic:"Magnetic",boost:"Boost",cloud:"Cloud"};
+const POWERUPS=[
+{id:"propeller",emoji:"🚁",name:"Propeller"},{id:"jetpack",emoji:"🎒",name:"Jetpack"},{id:"rocket",emoji:"🚀",name:"Rocket"},
+{id:"shield",emoji:"🛡️",name:"Shield"},{id:"superjump",emoji:"🦘",name:"Super Jump"},{id:"magnet",emoji:"🧲",name:"Coin Magnet"},
+{id:"double",emoji:"✖️2",name:"Double Score"},{id:"slowmo",emoji:"🐌",name:"Slow Motion"},{id:"invincible",emoji:"⭐",name:"Invincibility"},
+{id:"life",emoji:"❤️",name:"Extra Life"},{id:"gravity",emoji:"🌙",name:"Low Gravity"},{id:"teleport",emoji:"🌀",name:"Teleport Boost"}];
+const ENEMY_TYPES=[
+["Flying Bug","🐝","sine"],["Small Monster","👹","patrol"],["UFO","🛸","sine"],["Ghost","👻","wander"],["Spider","🕷️","vertical"],
+["Bat","🦇","sine"],["Robot","🤖","patrol"],["Alien","👽","wander"],["Fire Imp","🔥","sine"],["Ice Sprite","🧊","patrol"],
+["Jellyfish","🪼","vertical"],["Pumpkin","🎃","patrol"],["Crow","🐦‍⬛","sine"],["Slime","🟢","patrol"],["Octo","🐙","wander"],
+["Dragonfly","🪰","sine"],["Skull","💀","wander"],["Comet","☄️","vertical"],["Mushroom","🍄","patrol"],["Void Eye","👁️","wander"]];
+const ACHIEVEMENTS=[
+{id:"first",name:"First Jump",desc:"Complete the first jump",check:s=>s.stats.jumps>=1,reward:20},
+{id:"h1000",name:"High Flyer",desc:"Reach 1,000m",check:s=>s.stats.bestAlt>=1000,reward:100},
+{id:"h5000",name:"Sky Master",desc:"Reach 5,000m",check:s=>s.stats.bestAlt>=5000,reward:300},
+{id:"j100",name:"Unstoppable",desc:"100 jumps in one run",check:s=>s.stats.bestJumpsRun>=100,reward:100},
+{id:"e100",name:"Monster Hunter",desc:"Defeat 100 enemies",check:s=>s.stats.enemies>=100,reward:200},
+{id:"c1000",name:"Collector",desc:"Collect 1,000 coins",check:s=>s.stats.coinsTotal>=1000,reward:200},
+{id:"worlds",name:"World Explorer",desc:"Unlock all worlds",check:s=>s.unlockedWorld>=9,reward:500},
+{id:"bosses",name:"Boss Slayer",desc:"Defeat all 10 bosses",check:s=>s.stats.bosses>=10,reward:1000},
+{id:"legend",name:"Endless Legend",desc:"Reach 8,000m in Endless",check:s=>s.stats.bestEndlessAlt>=8000,reward:1000}];
+/* ================= SAVE ================= */
+const SAVE_KEY="doodleUltimateSaveV1";
+function defaultSave(){return{version:1,coins:0,gems:0,keys:0,tokens:0,character:0,characters:[true],upgrades:{},
+unlockedWorld:0,unlockedStage:{0:0},stars:{},best:{endless:0,endlessAlt:0,time60:0,time120:0,time180:0,daily:0},
+leaderboard:[],achievements:{},missions:{date:"",progress:{},claimed:{}},weekly:{week:"",progress:{},claimed:{}},
+stats:{jumps:0,bestJumpsRun:0,enemies:0,coinsTotal:0,bestAlt:0,bestEndlessAlt:0,bosses:0,stagesCleared:0,runs:0,timePlayed:0},
+settings:{sound:true,music:true,volume:.7,touchButtons:false,mouse:false,controller:true,controlsV2:true}}}
+let save=defaultSave();
+try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const p=JSON.parse(raw);if(p&&p.version===1)save=Object.assign(defaultSave(),p);}}catch(e){}
+if(!save.settings)save.settings=defaultSave().settings;
+if(!save.settings.controlsV2){save.settings.mouse=false;save.settings.touchButtons=false;save.settings.controller=true;save.settings.controlsV2=true;}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
+function todayStr(){return new Date().toISOString().slice(0,10)}
+function weekStr(){const d=new Date();const one=new Date(d.getFullYear(),0,1);return d.getFullYear()+"-W"+Math.ceil(((d-one)/864e5+one.getDay()+1)/7)}
+const DAILY_MISSIONS=[{id:"stages",name:"Complete 3 stages",target:3,reward:80},{id:"coins",name:"Collect 100 coins",target:100,reward:80},
+{id:"enemies",name:"Defeat 10 enemies",target:10,reward:80},{id:"alt",name:"Reach 1,000m in a run",target:1000,reward:100}];
+const WEEKLY_MISSIONS=[{id:"stages",name:"Complete 20 stages",target:20,reward:400},{id:"bosses",name:"Defeat 3 bosses",target:3,reward:400},
+{id:"endlessAlt",name:"Reach 10,000m in Endless",target:10000,reward:500},{id:"coins",name:"Collect 500 coins",target:500,reward:400}];
+function rollMissions(){if(save.missions.date!==todayStr())save.missions={date:todayStr(),progress:{},claimed:{}};
+if(save.weekly.week!==weekStr())save.weekly={week:weekStr(),progress:{},claimed:{}};}
+rollMissions();
+function missionAdd(id,amt,mode){rollMissions();
+const add=(bucket,defs)=>{const d=defs.find(m=>m.id===id);if(!d)return;
+bucket.progress[id]=id==="alt"||id==="endlessAlt"?Math.max(bucket.progress[id]||0,amt):(bucket.progress[id]||0)+amt;};
+add(save.missions,DAILY_MISSIONS);add(save.weekly,WEEKLY_MISSIONS);}
+function checkAchievements(){let got=[];for(const a of ACHIEVEMENTS){if(!save.achievements[a.id]&&a.check(save)){save.achievements[a.id]=true;save.coins+=a.reward;got.push(a.name+" +🪙"+a.reward);}}
+checkCharacterUnlocks();if(got.length)banner("🏆 "+got[0]);persist();return got;}
+function checkCharacterUnlocks(){const s=save.stats;const cond=[true,s.bestAlt>=500,s.enemies>=25,s.coinsTotal>=500,s.bestAlt>=2500,
+save.unlockedWorld>=6,s.bosses>=3,s.stagesCleared>=30,save.gems>=25,s.bestAlt>=8000];
+cond.forEach((c,i)=>{if(c)save.characters[i]=true;});}
+/* ================= AUDIO ================= */
+let AC=null,musicTimer=null;
+function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC;}
+function tone(f,d=.12,type="sine",v=.18,slide=0){if(!save.settings.sound)return;try{const ac=audio();if(!ac)return;
+const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;
+if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),ac.currentTime+d);
+g.gain.setValueAtTime(v*save.settings.volume,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);
+o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
+const SFX={jump:()=>tone(320,.14,"sine",.12,260),spring:()=>tone(500,.25,"square",.1,700),break:()=>tone(160,.2,"sawtooth",.12,-90),
+coin:()=>{tone(900,.08,"sine",.12);setTimeout(()=>tone(1350,.12,"sine",.12),60)},power:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.14,"triangle",.14),i*70))},
+hit:()=>tone(140,.3,"sawtooth",.18,-70),stomp:()=>tone(220,.16,"square",.14,300),click:()=>tone(650,.06,"triangle",.1),
+win:()=>{[523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.22,"triangle",.15),i*110))},
+over:()=>{[400,340,260,170].forEach((f,i)=>setTimeout(()=>tone(f,.28,"triangle",.14),i*160))}};
+function startMusic(){stopMusic();if(!save.settings.music||!save.settings.sound)return;const notes=[262,330,392,523,392,330,294,392];let i=0;
+musicTimer=setInterval(()=>{tone(notes[i++%notes.length],.32,"triangle",.045);},340);}
+function stopMusic(){if(musicTimer)clearInterval(musicTimer);musicTimer=null;}
+/* ================= GAME STATE ================= */
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),ui=document.getElementById("ui");
+const hud=document.getElementById("hud"),hudLeft=document.getElementById("hudLeft"),hudMid=document.getElementById("hudMid");
+let rng=Math.random;
+function seeded(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const R=(a,b)=>a+rng()*(b-a),RI=(a,b)=>Math.floor(R(a,b+1)),pick=arr=>arr[Math.floor(rng()*arr.length)],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let G=null,keys={},pointerX=null,lastT=0,shake=0;
+function banner(txt,ms=2200){const b=document.getElementById("banner");b.textContent=txt;b.style.display="block";
+clearTimeout(b._t);b._t=setTimeout(()=>b.style.display="none",ms);}
+function upgrade(id){return save.upgrades[id]||0}
+function charPassive(){return save.character}
+function startRun(mode,opts={}){audio();rollMissions();
+const dailySeed=parseInt(todayStr().replace(/-/g,""),10);
+rng=mode==="daily"?seeded(dailySeed):Math.random;
+const dailyMods=["No power-ups","Only moving platforms","Heavy gravity","Double enemies","Collect 30 stars"];
+const dailyMod=mode==="daily"?dailyMods[dailySeed%dailyMods.length]:null;
+const world=opts.world??0,stage=opts.stage??0;
+G={mode,world,stage,timeLimit:opts.time||0,timeLeft:opts.time||0,dailyMod,state:"playing",t:0,
+camY:0,startY:H-120,alt:0,maxAlt:0,score:0,coins:0,stars:0,gems:0,keysGot:0,tokens:0,enemiesKilled:0,jumps:0,damaged:false,
+lives:upgrade("life"),shield:upgrade("shield")>0||save.character===7,shieldHits:save.character===5?2:1,
+platforms:[],enemies:[],items:[],particles:[],projectiles:[],nextY:H-40,zone:0,event:null,eventT:0,nextEvent:450,
+boss:null,bossSpawned:false,finishY:null,combo:0,
+fx:{flight:0,flightKind:"",superjump:0,magnet:0,double:0,slowmo:0,invincible:0,gravity:0},
+player:{x:W/2,y:H-160,vx:0,vy:-900,r:24,face:1,squash:0,rot:0,dead:0}};
+save.stats.runs++;
+// starting ground row
+const startPlat=mkPlat(W/2-95,H-70,"normal",true);startPlat.w=190;G.platforms.push(startPlat);
+while(G.nextY>-H)genRow();
+ui.innerHTML="";hud.classList.add("on");try{cv.focus();}catch(e){}
+document.getElementById("touchBtns").classList.toggle("on",!!save.settings.touchButtons);
+if(mode==="adventure")banner((stage===9?"👑 BOSS: "+WORLDS[world].boss:WORLDS[world].name+" — Stage "+(stage+1))+" • Reach "+targetAlt()+"m");
+if(mode==="daily")banner("📅 Daily: "+dailyMod);
+if(mode==="time")banner("⏱️ Reach as high as you can!");
+setTimeout(()=>{if(G&&G.state==="playing"&&G.t<2)banner("⌨️ A/D ya ←/→ dabao • 📱 drag karo",2600);},900);
+startMusic();persist();}
+function targetAlt(){if(!G)return 0;return 220+G.world*90+G.stage*45;}
+function curWorldIdx(){if(!G)return 0;if(G.mode==="endless"||G.mode==="time"||G.mode==="daily"){
+let z=0;ZONES.forEach((zz,i)=>{if(G.maxAlt>=zz[0])z=i;});return ZONES[z][2];}return G.world;}
+function difficulty(){const a=G?G.maxAlt:0;const base=G&&G.mode==="adventure"?G.world*.12+G.stage*.03:0;
+return clamp(a/3500+base,0,1);}
+function mkPlat(x,y,type,fixed){return{x,y,w:74,h:16,type,baseX:x,dir:rng()<.5?-1:1,speed:R(45,90)+difficulty()*90,
+phase:R(0,6.28),broken:false,breakT:0,used:false,alpha:1,vy:0,fixed:!!fixed,springT:0,seed:rng()*100};}
+function choosePlatType(){const d=difficulty();const wi=curWorldIdx();
+if(G.dailyMod==="Only moving platforms"&&rng()<.75)return"moving";
+if(G.maxAlt<60)return rng()<.85?"normal":"spring";
+let pool=[...WORLDS[wi].types];
+if(d>.25)pool.push("moving","breaking","disappearing");
+if(d>.5)pool.push("falling","invisible","slippery","cloud");
+if(d>.7)pool.push("explosive","teleport","sticky","magnetic","boost");
+if(rng()<.05)return"spring";if(rng()<.015+d*.01)return"super";
+return pick(pool);}
+function genRow(){const d=difficulty();const gap=R(76,102+d*34);G.nextY-=gap;
+let x=R(8,W-82);if(G.lastPlatX!==undefined)x=clamp(x,G.lastPlatX-250,G.lastPlatX+250);x=clamp(x,8,W-82);
+G.lastPlatX=x;const type=choosePlatType();const p=mkPlat(x,G.nextY,type);G.platforms.push(p);
+// occasional second platform early / bonus areas
+if(rng()<.20-d*.12)G.platforms.push(mkPlat(R(8,W-82),G.nextY-R(0,26),rng()<.8?"normal":choosePlatType()));
+// collectibles
+const cr=rng();
+if(cr<.30)for(let i=0;i<RI(1,3);i++)G.items.push({kind:"coin",x:p.x+14+i*24,y:p.y-26-Math.sin(i)*8,r:10,taken:false,vx:0,vy:0});
+else if(cr<.345)G.items.push({kind:"star",x:p.x+37,y:p.y-30,r:11,taken:false,vx:0,vy:0});
+else if(cr<.36)G.items.push({kind:"gem",x:p.x+37,y:p.y-30,r:11,taken:false,vx:0,vy:0});
+else if(cr<.37&&G.mode==="adventure")G.items.push({kind:rng()<.5?"key":"token",x:p.x+37,y:p.y-30,r:11,taken:false,vx:0,vy:0});
+if(G.mode==="time"&&rng()<.06)G.items.push({kind:"time",x:p.x+37,y:p.y-32,r:12,taken:false,vx:0,vy:0});
+// power-up
+const luck=.028+upgrade("luck")*.006+(G.event==="frenzy"?.08:0);
+if(G.dailyMod!=="No power-ups"&&rng()<luck&&G.maxAlt>40){const pu=pick(POWERUPS);
+G.items.push({kind:"power",power:pu.id,emoji:pu.emoji,name:pu.name,x:p.x+37,y:p.y-34,r:15,taken:false,vx:0,vy:0});}
+// enemy
+let eChance=G.maxAlt<120?0:.05+difficulty()*.16;
+if(G.dailyMod==="Double enemies")eChance*=2;if(G.event==="meteor")eChance+=.05;
+if(rng()<eChance){const tier=clamp(Math.floor(difficulty()*4)+ (rng()<.1?1:0),0,4);
+const pool=ENEMY_TYPES.slice(0,6+tier*4);const et=pick(pool);
+G.enemies.push({name:et[0],emoji:et[1],pattern:et[2],x:R(40,W-40),y:G.nextY-R(50,110),baseX:0,baseY:0,r:20+tier*2,
+phase:R(0,6.28),speed:R(35,70)+difficulty()*70,dir:rng()<.5?-1:1,hp:tier>=3?2:1,tier,dead:false});
+const e=G.enemies[G.enemies.length-1];e.baseX=e.x;e.baseY=e.y;}}
+function burst(x,y,color,n=10){for(let i=0;i<n;i++)G.particles.push({x,y,vx:R(-130,130),vy:R(-160,40),life:R(.3,.7),t:0,color,r:R(2,5)});}
+function applyPower(id,name){SFX.power();const durMul=(1+upgrade("duration")*.1)*(save.character===8?1.25:1)*(save.character===9?1.1:1);
+banner("✨ "+name+"!");
+if(id==="propeller"){G.fx.flight=2.6*durMul;G.fx.flightKind="🚁";}
+else if(id==="jetpack"){G.fx.flight=1.8*durMul;G.fx.flightKind="🎒";}
+else if(id==="rocket"){G.fx.flight=1.4*durMul;G.fx.flightKind="🚀";shake=6;}
+else if(id==="shield"){G.shield=true;G.shieldHits=save.character===5?2:1;}
+else if(id==="superjump")G.fx.superjump=10*durMul;
+else if(id==="magnet")G.fx.magnet=12*durMul;
+else if(id==="double")G.fx.double=15*durMul;
+else if(id==="slowmo")G.fx.slowmo=6*durMul;
+else if(id==="invincible")G.fx.invincible=8*durMul;
+else if(id==="life"){G.lives++;banner("❤️ Extra life! Lives: "+G.lives);}
+else if(id==="gravity")G.fx.gravity=12*durMul;
+else if(id==="teleport"){G.player.y-=520;G.player.vy=-700;burst(G.player.x,G.player.y,"#c084fc",22);}}
+function hurtPlayer(why){if(G.fx.invincible>0||G.fx.flight>0)return false;
+if(G.shield){G.shieldHits--;SFX.hit();burst(G.player.x,G.player.y,"#60a5fa",16);
+if(G.shieldHits<=0)G.shield=false;banner("🛡️ Shield saved you!");G.player.vy=-850;return true;}
+if(G.lives>0){G.lives--;G.damaged=true;SFX.hit();banner("❤️ Spare life used! "+G.lives+" left");
+G.player.vy=-950;G.fx.invincible=2;return true;}
+gameOver(why);return true;}
+function bounce(power=1){const p=G.player;let v=950*(1+upgrade("jump")*.03);
+if(save.character===6)v*=1.06;if(save.character===9)v*=1.1;if(G.fx.superjump>0)v*=1.35;
+p.vy=-v*power;p.squash=-.35;G.jumps++;save.stats.jumps++;G.combo++;}
+let padPauseHeld=false;
+let padBroken=false,padConnected=false;
+window.addEventListener("gamepadconnected",()=>{padConnected=true;});
+window.addEventListener("gamepaddisconnected",()=>{padConnected=false;});
+function readGamepad(){if(padBroken||!padConnected||!save.settings.controller)return null;
+try{if(!navigator.getGamepads)return null;
+const pads=navigator.getGamepads();for(const gp of pads){if(!gp)continue;
+let axis=gp.axes[0]||0;
+if(gp.buttons[14]&&gp.buttons[14].pressed)axis=-1;
+if(gp.buttons[15]&&gp.buttons[15].pressed)axis=1;
+if(gp.buttons[13]&&gp.buttons[13].pressed)keys.padDown=true;else keys.padDown=false;
+const start=gp.buttons[9]&&gp.buttons[9].pressed;
+if(start&&!padPauseHeld&&G){if(G.state==="playing")pauseGame();else if(G.state==="paused")resumeGame();}
+padPauseHeld=!!start;
+return{axis};}return null;}catch(e){padBroken=true;return null;}}
+function update(dt){if(!G||G.state!=="playing")return;
+const slow=G.fx.slowmo>0?.55:1;dt*=slow;G.t+=dt;save.stats.timePlayed+=dt;
+for(const k in G.fx)if(typeof G.fx[k]==="number"&&G.fx[k]>0)G.fx[k]-=dt;
+if(G.eventT>0){G.eventT-=dt;if(G.eventT<=0)G.event=null;}
+const p=G.player;
+// input
+let dir=0;if(keys.ArrowLeft||keys.KeyA||keys.touchL)dir-=1;if(keys.ArrowRight||keys.KeyD||keys.touchR)dir+=1;
+const pad=readGamepad();if(pad&&Math.abs(pad.axis)>.18)dir=pad.axis;
+if(keys.KeyS||keys.ArrowDown||keys.padDown)p.vy=Math.min(p.vy+2600*dt,1350); // fast-fall
+let speed=360*(1+upgrade("speed")*.04);if(save.character===1)speed*=1.05;if(save.character===3)speed*=1.08;if(save.character===9)speed*=1.1;
+if(dir!==0){p.vx+=dir*2600*dt;p.face=dir;}
+else if(pointerX!==null){const dx=pointerX-p.x;const want=clamp(dx*7,-speed,speed);
+p.vx+=(want-p.vx)*Math.min(1,dt*14);if(Math.abs(dx)>4)p.face=Math.sign(dx);}
+else p.vx*=Math.pow(.0018,dt); // smooth stop, not slippery
+p.vx=clamp(p.vx,-speed,speed);
+// physics
+let grav=1850;if(G.fx.gravity>0||save.character===4)grav*=.72;if(save.character===2)grav*=.9;
+if(G.dailyMod==="Heavy gravity")grav*=1.3;
+if(G.fx.flight>0){p.vy=clamp(p.vy-4200*dt,-980,-620);if(Math.random()<.7)burst(p.x,p.y+26,"#fbbf24",1);}
+else p.vy+=grav*dt;
+p.vy=Math.min(p.vy,1150);
+const prevFeet=p.y+p.r;
+p.x+=p.vx*dt;p.y+=p.vy*dt;
+// wrap
+if(p.x<-p.r)p.x=W+p.r;if(p.x>W+p.r)p.x=-p.r;
+p.squash*=Math.pow(.001,dt);
+// camera: only up
+const camTarget=p.y-H*.42;
+if(camTarget<G.camY)G.camY=camTarget;
+G.alt=Math.max(0,(G.startY-p.y)/50);
+if(G.alt>G.maxAlt){const prevZone=G.zone;G.maxAlt=G.alt;
+if(G.mode!=="adventure"){let z=0;ZONES.forEach((zz,i)=>{if(G.maxAlt>=zz[0])z=i;});
+if(z!==G.zone){G.zone=z;banner("🌈 "+ZONES[z][1]+"!");}}
+if(G.maxAlt>G.nextEvent&&(G.mode==="endless")){G.nextEvent+=600;startEvent();}}
+G.score=Math.floor(G.maxAlt*10+G.coins*5+G.enemiesKilled*50)*(G.fx.double>0?2:1);
+// generate / cull
+while(G.nextY>G.camY-H*.6)genRow();
+const killY=G.camY+H+140;
+G.platforms=G.platforms.filter(pl=>pl.y<killY&&!pl.gone);
+G.enemies=G.enemies.filter(e=>e.y<killY&&!e.dead);
+G.items=G.items.filter(i=>i.y<killY&&!i.taken);
+G.projectiles=G.projectiles.filter(pr=>pr.y<killY&&!pr.dead);
+// platforms update + collision
+for(const pl of G.platforms){pl.springT=Math.max(0,pl.springT-dt);
+if(pl.type==="moving"||pl.type==="magnetic"){pl.x+=pl.dir*pl.speed*dt;if(pl.x<4||pl.x+pl.w>W-4)pl.dir*=-1;pl.x=clamp(pl.x,4,W-pl.w-4);}
+if(pl.type==="disappearing"||pl.type==="cloud")pl.alpha=.35+.65*Math.abs(Math.sin(G.t*1.6+pl.phase));
+if(pl.type==="invisible")pl.alpha=.12+.5*Math.max(0,Math.sin(G.t*2+pl.phase));
+if(pl.broken){pl.breakT+=dt;pl.y+=420*dt*pl.breakT;pl.rot=(pl.rot||0)+dt*2;}
+if(pl.falling){pl.vy+=900*dt;pl.y+=pl.vy*dt;}
+if(pl.type==="magnetic"&&Math.abs(p.y-pl.y)<130)p.vx+=Math.sign(pl.x+pl.w/2-p.x)*260*dt;
+}
+if(p.vy>0&&G.fx.flight<=0){for(const pl of G.platforms){if(pl.broken||pl.gone)continue;
+if(pl.alpha<.18&&pl.type==="invisible")continue;
+const feet=p.y+p.r;
+if(prevFeet<=pl.y+8&&feet>=pl.y&&p.x+p.r*.65>pl.x&&p.x-p.r*.65<pl.x+pl.w){
+landOn(pl);break;}}}
+// items
+const magnetR=70+upgrade("magnet")*35+(G.fx.magnet>0?190:0);
+for(const it of G.items){const dx=p.x-it.x,dy=p.y-it.y,dist=Math.hypot(dx,dy);
+if((it.kind==="coin"||it.kind==="star")&&dist<magnetR&&dist>1){it.x+=dx/dist*420*dt;it.y+=dy/dist*420*dt;}
+if(dist<p.r+it.r+4)collect(it);}
+// enemies
+for(const e of G.enemies){e.phase+=dt*2;
+if(e.pattern==="sine"){e.x=e.baseX+Math.sin(e.phase)*70;e.y=e.baseY+Math.sin(e.phase*1.7)*14;}
+else if(e.pattern==="patrol"){e.x+=e.dir*e.speed*dt;if(e.x<30||e.x>W-30)e.dir*=-1;}
+else if(e.pattern==="vertical"){e.y=e.baseY+Math.sin(e.phase)*55;}
+else{e.x+=Math.sin(e.phase*1.3)*55*dt+clamp(p.x-e.x,-1,1)*18*dt;e.y=e.baseY+Math.cos(e.phase)*24;}
+const dx=p.x-e.x,dy=p.y-e.y;
+if(Math.hypot(dx,dy)<p.r+e.r-6){
+if(p.vy>120&&prevFeet<e.y+e.r*.4){e.hp--;SFX.stomp();burst(e.x,e.y,"#f87171",14);
+if(e.hp<=0){e.dead=true;G.enemiesKilled++;save.stats.enemies++;missionAdd("enemies",1);banner("💥 "+e.name+" defeated!");}
+bounce(1.05);}
+else if(G.fx.invincible>0||G.fx.flight>0){e.dead=true;G.enemiesKilled++;save.stats.enemies++;SFX.stomp();}
+else hurtPlayer("💥 "+e.name+" got you!");}}
+// boss
+if(G.mode==="adventure"&&G.stage===9&&!G.bossSpawned&&G.maxAlt>=targetAlt())spawnBoss();
+if(G.boss)updateBoss(dt);
+// projectiles
+for(const pr of G.projectiles){pr.y+=pr.vy*dt;pr.x+=pr.vx*dt;
+if(Math.hypot(p.x-pr.x,p.y-pr.y)<p.r+pr.r){pr.dead=true;hurtPlayer("☄️ Hit by a projectile!");}}
+// particles
+for(const pt of G.particles){pt.t+=dt;pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.vy+=500*dt;}
+G.particles=G.particles.filter(pt=>pt.t<pt.life);
+// adventure finish
+if(G.mode==="adventure"&&G.stage<9&&G.maxAlt>=targetAlt()){completeStage();return;}
+if(G.dailyMod==="Collect 30 stars"&&G.stars>=30){completeDaily();return;}
+// time attack
+if(G.mode==="time"){G.timeLeft-=dt/slow;if(G.timeLeft<=0){G.timeLeft=0;gameOver("⏱️ Time's up!",true);return;}}
+// fall death
+if(p.y>G.camY+H+70){if(G.lives>0){G.lives--;banner("❤️ Spare life! "+G.lives+" left");p.y=G.camY+H*.45;p.vy=-1000;p.x=W/2;G.fx.invincible=2;}
+else{gameOver("🕳️ You fell!");return;}}
+updateHUD();}
+function landOn(pl){const p=G.player;p.y=pl.y-p.r;p.squash=.38;burst(p.x,pl.y,"#d6d3d1",5);
+switch(pl.type){
+case"spring":pl.springT=.3;SFX.spring();bounce(1.75);banner("🌀 Boing!",700);break;
+case"super":SFX.spring();bounce(2.15);shake=4;break;
+case"boost":SFX.spring();bounce(1.55);break;
+case"explosive":pl.broken=true;SFX.break();shake=7;burst(pl.x+37,pl.y,"#fb923c",24);bounce(1.9);break;
+case"breaking":SFX.break();bounce(1);pl.broken=true;break;
+case"disappearing":case"cloud":bounce(1);pl.gone=true;burst(pl.x+37,pl.y,"#bae6fd",10);break;
+case"falling":bounce(1);pl.falling=true;break;
+case"teleport":SFX.power();burst(p.x,p.y,"#c084fc",18);p.x=W-p.x;p.y-=130;bounce(1.15);break;
+case"slippery":p.vx*=1.7;SFX.jump();bounce(1);break;
+case"sticky":SFX.jump();bounce(.82);p.vx*=.3;break;
+default:SFX.jump();bounce(1);}}
+function collect(it){it.taken=true;
+if(it.kind==="coin"){G.coins++;save.stats.coinsTotal++;missionAdd("coins",1);SFX.coin();burst(it.x,it.y,"#fde047",6);}
+else if(it.kind==="star"){G.stars++;SFX.coin();burst(it.x,it.y,"#facc15",10);}
+else if(it.kind==="gem"){G.gems++;SFX.power();banner("💎 Gem!");}
+else if(it.kind==="key"){G.keysGot++;SFX.power();banner("🔑 Key found!");}
+else if(it.kind==="token"){G.tokens++;SFX.power();banner("🏅 World token!");}
+else if(it.kind==="time"){G.timeLeft+=5;SFX.power();banner("⏱️ +5 seconds!");}
+else if(it.kind==="power")applyPower(it.power,it.name);}
+function startEvent(){const ev=pick(["coinrain","meteor","double","frenzy","rush","lucky"]);G.event=ev;G.eventT=18;
+const names={coinrain:"🪙 Coin Rain!",meteor:"☄️ Meteor Shower — watch out!",double:"✖️2 Double Points!",frenzy:"🎁 Power-Up Frenzy!",rush:"💨 Platform Rush!",lucky:"🍀 Lucky Zone!"};
+banner(names[ev],2800);
+if(ev==="double")G.fx.double=Math.max(G.fx.double,18);
+if(ev==="coinrain")for(let i=0;i<26;i++)G.items.push({kind:"coin",x:R(20,W-20),y:G.camY-R(0,H),r:10,taken:false});
+if(ev==="rush")G.platforms.forEach(pl=>{if(pl.type==="moving")pl.speed*=1.7;});}
+function spawnBoss(){G.bossSpawned=true;const w=WORLDS[G.world];
+G.boss={name:w.boss,emoji:w.bossEmoji,x:W/2,y:G.camY+110,hp:5+G.world,maxHp:5+G.world,phase:0,shootT:2,hitCd:0};
+banner(w.bossEmoji+" "+w.boss+"! Stomp it "+G.boss.hp+" times!",3200);SFX.hit();}
+function updateBoss(dt){const b=G.boss,p=G.player;b.phase+=dt;b.hitCd-=dt;
+b.y=G.camY+105+Math.sin(b.phase*1.6)*16;b.x=W/2+Math.sin(b.phase*.9)*(W/2-80);
+b.shootT-=dt;if(b.shootT<=0){b.shootT=Math.max(1.1,2.4-G.world*.12);
+G.projectiles.push({x:b.x,y:b.y+40,vx:clamp((p.x-b.x)*.5,-130,130),vy:300,r:13,emoji:"🔥"});}
+if(Math.hypot(p.x-b.x,p.y-b.y)<p.r+52){
+if(p.vy>100&&p.y<b.y&&b.hitCd<=0){b.hp--;b.hitCd=.7;SFX.stomp();shake=5;burst(b.x,b.y,"#f87171",22);bounce(1.25);
+banner("💥 Boss HP: "+Math.max(0,b.hp)+"/"+b.maxHp,1100);
+if(b.hp<=0){save.stats.bosses++;missionAdd("bosses",1);G.boss=null;completeStage(true);}}
+else if(b.hitCd<=0){b.hitCd=.7;hurtPlayer("👑 The boss got you!");}}}
+function finishRunStats(){save.stats.bestAlt=Math.max(save.stats.bestAlt,Math.floor(G.maxAlt));
+save.stats.bestJumpsRun=Math.max(save.stats.bestJumpsRun,G.jumps);
+if(G.mode==="endless")save.stats.bestEndlessAlt=Math.max(save.stats.bestEndlessAlt,Math.floor(G.maxAlt));
+save.coins+=G.coins;save.gems+=G.gems;save.keys+=G.keysGot;save.tokens+=G.tokens;
+missionAdd("alt",Math.floor(G.maxAlt));if(G.mode==="endless")missionAdd("endlessAlt",Math.floor(G.maxAlt));
+save.leaderboard.push({mode:G.mode,score:G.score,alt:Math.floor(G.maxAlt),date:todayStr()});
+save.leaderboard.sort((a,b)=>b.score-a.score);save.leaderboard=save.leaderboard.slice(0,20);
+if(G.mode==="endless"){save.best.endless=Math.max(save.best.endless,G.score);save.best.endlessAlt=Math.max(save.best.endlessAlt,Math.floor(G.maxAlt));}
+if(G.mode==="time")save.best["time"+G.timeLimit]=Math.max(save.best["time"+G.timeLimit]||0,G.score);
+if(G.mode==="daily")save.best.daily=Math.max(save.best.daily,G.score);
+checkAchievements();persist();}
+function completeStage(boss=false){if(G.state!=="playing")return;G.state="done";stopMusic();SFX.win();finishRunStats();
+let stars=1;if(G.coins>=15||G.stars>=3)stars++;if(!G.damaged&&G.enemiesKilled>=2||G.stars>=6)stars++;stars=clamp(stars,1,3);
+const key=G.world+"-"+G.stage;save.stars[key]=Math.max(save.stars[key]||0,stars);
+save.stats.stagesCleared++;missionAdd("stages",1);
+let nextStage=G.stage+1,nextWorld=G.world;
+if(nextStage>9){nextStage=0;nextWorld=Math.min(9,G.world+1);save.unlockedWorld=Math.max(save.unlockedWorld,nextWorld);}
+save.unlockedStage[nextWorld]=Math.max(save.unlockedStage[nextWorld]||0,nextStage);
+const reward=30+G.world*10+G.stage*5+(boss?150:0);save.coins+=reward;checkAchievements();persist();
+showScreen(`<h2>${boss?"👑 Boss Defeated!":"🎉 Stage Clear!"}</h2><div class="stars">${"⭐".repeat(stars)}${"☆".repeat(3-stars)}</div>
+<p class="sub">${WORLDS[G.world].name} • Stage ${G.stage+1}<br>Altitude ${Math.floor(G.maxAlt)}m • Score ${G.score}<br>🪙 +${G.coins+reward} &nbsp; ⭐ ${G.stars} &nbsp; 💎 ${G.gems}</p>
+<button class="btn" onclick="startRun('adventure',{world:${nextWorld},stage:${nextStage}})">▶ Next Stage</button>
+<button class="btn alt" onclick="startRun('adventure',{world:${G.world},stage:${G.stage}})">↻ Replay</button>
+<button class="btn white" onclick="showAdventure(${G.world})">🗺️ Stages</button>
+<button class="btn white" onclick="showMenu()">🏠 Main Menu</button>`);}
+function completeDaily(){if(G.state!=="playing")return;G.state="done";stopMusic();SFX.win();finishRunStats();save.coins+=150;persist();
+showScreen(`<h2>📅 Daily Challenge Complete!</h2><p class="sub">${G.dailyMod}<br>Score ${G.score} • ${Math.floor(G.maxAlt)}m<br>Reward 🪙 +150</p>
+<button class="btn" onclick="startRun('daily')">↻ Play Again</button><button class="btn white" onclick="showMenu()">🏠 Main Menu</button>`);}
+function gameOver(why,timeUp=false){if(!G||G.state!=="playing")return;G.state="done";G.deathWhy=why;stopMusic();
+if(timeUp)SFX.win();else SFX.over();finishRunStats();
+const isRecord=G.mode==="endless"&&G.score>=save.best.endless&&G.score>0;
+showScreen(`<h2>${timeUp?"⏱️ Time Attack Done!":"💀 Game Over"}</h2>
+<p class="sub">${why}${isRecord?"<br>🏆 NEW PERSONAL RECORD!":""}</p>
+<div class="row"><span class="pill">Score ${G.score}</span><span class="pill">📏 ${Math.floor(G.maxAlt)}m</span>
+<span class="pill">🪙 +${G.coins}</span><span class="pill">⭐ ${G.stars}</span><span class="pill">👾 ${G.enemiesKilled}</span></div>
+<p class="note">Best Endless: ${save.best.endless} (${save.best.endlessAlt}m) • Wallet 🪙 ${save.coins} 💎 ${save.gems}</p>
+<button class="btn" onclick="restartRun()">↻ Play Again</button>
+<button class="btn white" onclick="showMenu()">🏠 Main Menu</button>`);}
+function restartRun(){if(!G)return showMenu();startRun(G.mode,{world:G.world,stage:G.stage,time:G.timeLimit});}
+function updateHUD(){if(!G)return;
+let left="📏 "+Math.floor(G.maxAlt)+"m";
+if(G.mode==="adventure")left+=" / "+targetAlt()+"m";
+if(G.mode==="time")left="⏱️ "+Math.ceil(G.timeLeft)+"s • "+Math.floor(G.maxAlt)+"m";
+hudLeft.textContent=left;
+hudMid.textContent="🪙 "+G.coins+" ⭐"+G.stars+(G.shield?" 🛡️":"")+(G.lives?" ❤️×"+G.lives:"")+" • "+G.score;}
+/* ================= RENDER ================= */
+function wob(seed,amp=1.6){return Math.sin(seed*12.9898)*amp;}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function draw(){const wi=G?curWorldIdx():0,world=WORLDS[wi];
+ctx.save();if(shake>0){ctx.translate(R(-shake,shake),R(-shake,shake));shake*=.86;if(shake<.2)shake=0;}
+ctx.fillStyle=world.sky;ctx.fillRect(-10,-10,W+20,H+20);
+const cam=G?G.camY:0;
+// notebook lines + margin
+ctx.strokeStyle=world.line;ctx.lineWidth=1.5;
+const off=-(cam%32);for(let y=off;y<H;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+ctx.strokeStyle="#fda4af";ctx.beginPath();ctx.moveTo(34,0);ctx.lineTo(34,H);ctx.stroke();
+// parallax doodle deco
+ctx.font="30px serif";ctx.globalAlpha=.5;
+for(let i=0;i<8;i++){const y=((i*173-cam*.35)%(H+90)+(H+90))%(H+90)-45;const x=(i*97)%(W-50)+15;
+ctx.fillText(world.deco,x,y);}
+ctx.globalAlpha=1;
+if(G){for(const pl of G.platforms)drawPlat(pl,world);
+for(const it of G.items)drawItem(it);
+for(const e of G.enemies)drawEnemy(e);
+for(const pr of G.projectiles){ctx.font="26px serif";ctx.textAlign="center";ctx.fillText(pr.emoji,pr.x,pr.y-cam+9);}
+if(G.boss)drawBoss(world);
+for(const pt of G.particles){ctx.globalAlpha=1-pt.t/pt.life;ctx.fillStyle=pt.color;
+ctx.beginPath();ctx.arc(pt.x,pt.y-cam,pt.r,0,7);ctx.fill();}
+ctx.globalAlpha=1;drawPlayer();
+// active effect timers
+let fy=64;ctx.textAlign="left";ctx.font="bold 14px 'Comic Sans MS',sans-serif";
+const fxList=[["flight","✈️"],["superjump","🦘"],["magnet","🧲"],["double","✖️2"],["slowmo","🐌"],["invincible","⭐"],["gravity","🌙"]];
+for(const[k,em]of fxList)if(G.fx[k]>0){ctx.fillStyle="#ffffffcc";rr(8,fy-15,74,20,9);ctx.fill();ctx.strokeStyle="#222";ctx.stroke();
+ctx.fillStyle="#222";ctx.fillText(em+" "+G.fx[k].toFixed(0)+"s",14,fy);fy+=24;}
+if(G.boss){const b=G.boss;ctx.fillStyle="#fff";rr(60,52,W-120,20,10);ctx.fill();ctx.strokeStyle="#222";ctx.lineWidth=2.5;ctx.stroke();
+ctx.fillStyle="#ef4444";rr(63,55,(W-126)*Math.max(0,b.hp/b.maxHp),14,7);ctx.fill();
+ctx.fillStyle="#222";ctx.textAlign="center";ctx.font="bold 13px sans-serif";ctx.fillText(b.name,W/2,67);}
+}
+ctx.restore();}
+function drawPlat(pl,world){const y=pl.y-G.camY;if(y<-40||y>H+40)return;
+ctx.save();ctx.globalAlpha=pl.alpha;ctx.translate(pl.x+pl.w/2,y+pl.h/2);if(pl.rot)ctx.rotate(pl.rot);
+const colors={normal:world.plat,moving:"#38bdf8",breaking:"#b45309",disappearing:"#c4b5fd",spring:world.plat,super:"#facc15",
+slippery:"#bae6fd",sticky:"#f9a8d4",teleport:"#c084fc",invisible:"#e2e8f0",falling:"#a8a29e",explosive:"#ef4444",
+magnetic:"#94a3b8",boost:"#fb923c",cloud:"#ffffff"};
+ctx.fillStyle=colors[pl.type]||world.plat;ctx.strokeStyle="#222";ctx.lineWidth=3;
+rr(-pl.w/2+wob(pl.seed),-pl.h/2,pl.w,pl.h,8);ctx.fill();ctx.stroke();
+// grass / detail strokes
+ctx.lineWidth=2;ctx.beginPath();
+for(let i=-2;i<=2;i++){ctx.moveTo(i*13,-pl.h/2+2);ctx.lineTo(i*13+wob(pl.seed+i,3),-pl.h/2-5);}ctx.stroke();
+ctx.font="15px serif";ctx.textAlign="center";
+const icons={moving:"↔️",breaking:"💥",disappearing:"👻",super:"⭐",slippery:"🧊",sticky:"🍯",teleport:"🌀",
+invisible:"❓",falling:"⬇️",explosive:"🧨",magnetic:"🧲",boost:"🔥",cloud:"☁️"};
+if(icons[pl.type])ctx.fillText(icons[pl.type],0,6);
+if(pl.type==="spring"){const c=pl.springT>0?4:0;ctx.strokeStyle="#dc2626";ctx.lineWidth=3;ctx.beginPath();
+ctx.moveTo(-8,-8);ctx.lineTo(8,-12+c);ctx.lineTo(-8,-16+c);ctx.lineTo(8,-20+c);ctx.stroke();
+ctx.fillStyle="#ef4444";rr(-13,-26+c,26,7,3);ctx.fill();ctx.strokeStyle="#222";ctx.lineWidth=2;ctx.stroke();}
+ctx.restore();}
+function drawItem(it){const y=it.y-G.camY;if(y<-40||y>H+40)return;const bob=Math.sin(performance.now()/280+it.x)*3;
+ctx.save();ctx.translate(it.x,y+bob);ctx.textAlign="center";
+if(it.kind==="coin"){ctx.fillStyle="#fde047";ctx.strokeStyle="#222";ctx.lineWidth=2.5;
+ctx.beginPath();ctx.ellipse(0,0,10,12,Math.sin(performance.now()/200)*.5,0,7);ctx.fill();ctx.stroke();
+ctx.fillStyle="#b45309";ctx.font="bold 12px sans-serif";ctx.fillText("¢",0,4);}
+else{ctx.font="26px serif";const em={star:"⭐",gem:"💎",key:"🔑",token:"🏅",time:"⏱️"}[it.kind]||it.emoji||"🎁";
+if(it.kind==="power"){ctx.fillStyle="#ffffffd9";ctx.strokeStyle="#222";ctx.lineWidth=2.5;
+ctx.beginPath();ctx.arc(0,0,18,0,7);ctx.fill();ctx.stroke();}
+ctx.fillText(em,0,9);}
+ctx.restore();}
+function drawEnemy(e){const y=e.y-G.camY;if(y<-50||y>H+50)return;
+ctx.save();ctx.translate(e.x,y);ctx.rotate(Math.sin(e.phase)*.12);
+ctx.font=(e.r*1.9)+"px serif";ctx.textAlign="center";ctx.fillText(e.emoji,0,e.r*.7);
+if(e.tier>=3){ctx.font="15px serif";ctx.fillText("👑",0,-e.r-2);}
+if(e.hp>1){ctx.fillStyle="#ef4444";rr(-18,-e.r-14,36*(e.hp/2),6,3);ctx.fill();}
+ctx.restore();}
+function drawBoss(world){const b=G.boss,y=b.y-G.camY;ctx.save();ctx.translate(b.x,y);
+ctx.rotate(Math.sin(b.phase*2)*.06);ctx.font="104px serif";ctx.textAlign="center";
+ctx.fillText(b.emoji,0,38);ctx.restore();}
+function drawPlayer(){const p=G.player,y=p.y-G.camY,ch=CHARACTERS[save.character];
+const drawOne=x=>{ctx.save();ctx.translate(x,y);
+const stretch=clamp(-p.vy/2600,-.22,.3)+p.squash*.5;
+ctx.scale(p.face*(1-stretch*.6),1+stretch);
+if(G.fx.invincible>0){ctx.strokeStyle="#facc15";ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,0,36,0,7);ctx.stroke();}
+if(G.shield){ctx.strokeStyle="#3b82f6aa";ctx.lineWidth=3.5;ctx.beginPath();ctx.arc(0,0,34,0,7);ctx.stroke();}
+if(G.fx.flight>0){ctx.font="30px serif";ctx.textAlign="center";ctx.fillText(G.fx.flightKind,0,-38);}
+// feet
+ctx.fillStyle="#166534";ctx.strokeStyle="#222";ctx.lineWidth=2.5;
+const kick=p.vy<0?4:-2;
+for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*11,25+kick*s,10,6,0,0,7);ctx.fill();ctx.stroke();}
+// body (original doodle jumper)
+ctx.fillStyle=ch.color;ctx.lineWidth=3.5;ctx.beginPath();
+ctx.ellipse(0,0,25,27,0,0,7);ctx.fill();ctx.stroke();
+// belly
+ctx.fillStyle="#ffffffaa";ctx.beginPath();ctx.ellipse(3,11,14,12,0,0,7);ctx.fill();
+// antenna / accessory by character
+ctx.strokeStyle="#222";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,-26);ctx.quadraticCurveTo(4,-38,12,-40);ctx.stroke();
+ctx.fillStyle="#facc15";ctx.beginPath();ctx.arc(13,-40,5,0,7);ctx.fill();ctx.stroke();
+ctx.font="21px serif";ctx.textAlign="center";
+const acc=["","🔩","","🥷","🪖","","🐲","⛑️","🎩","👑"][save.character];
+if(acc)ctx.fillText(acc,0,-24);
+// eyes look toward movement
+const look=clamp(p.vx/60,-4,4),lookY=clamp(p.vy/300,-3,4);
+for(const s of[-1,1]){ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(s*10+2,-8,7.5,9,0,0,7);ctx.fill();ctx.stroke();
+ctx.fillStyle="#111";ctx.beginPath();ctx.arc(s*10+2+look,-8+lookY,3.4,0,7);ctx.fill();}
+ // snout + mouth
+ctx.fillStyle=ch.color;ctx.beginPath();ctx.ellipse(17,3,11,7,0,0,7);ctx.fill();ctx.stroke();
+ctx.strokeStyle="#222";ctx.lineWidth=2.5;ctx.beginPath();
+if(p.vy>650)ctx.arc(8,10,5,0,7);else ctx.arc(7,6,7,.15*Math.PI,.8*Math.PI);ctx.stroke();
+ctx.restore();};
+drawOne(p.x);
+if(p.x<40)drawOne(p.x+W);if(p.x>W-40)drawOne(p.x-W);}
+/* ================= LOOP / INPUT ================= */
+let frameErrShown=false;
+function frame(ts){requestAnimationFrame(frame);const dt=Math.min(.033,(ts-lastT)/1000||.016);lastT=ts;
+try{if(G&&G.state==="playing")update(dt);draw();}
+catch(e){}}
+requestAnimationFrame(frame);
+const KEYMAP={a:"KeyA",d:"KeyD",w:"KeyW",s:"KeyS",p:"KeyP",arrowleft:"ArrowLeft",arrowright:"ArrowRight",arrowup:"ArrowUp",arrowdown:"ArrowDown",escape:"Escape"," ":"Space"};
+function normKey(e){return e.code&&e.code!=="Unidentified"?e.code:(KEYMAP[(e.key||"").toLowerCase()]||e.code);}
+document.addEventListener("keydown",e=>{const code=normKey(e);keys[code]=true;
+if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(code))e.preventDefault();
+if(code==="KeyP"||code==="Escape"){if(G&&G.state==="playing")pauseGame();else if(G&&G.state==="paused")resumeGame();}
+if(code==="Space"&&G&&G.state==="playing")G.player.vy=Math.min(G.player.vy,-200);});
+document.addEventListener("keyup",e=>keys[normKey(e)]=false);
+document.addEventListener("pointerdown",()=>{try{cv.focus();}catch(e){}});
+function pointerPos(e){const r=cv.getBoundingClientRect();return(e.clientX-r.left)/r.width*W;}
+let dragging=false;
+cv.addEventListener("pointermove",e=>{
+if(e.pointerType==="mouse"){if(save.settings.mouse)pointerX=pointerPos(e);}
+else if(dragging)pointerX=pointerPos(e);});
+cv.addEventListener("pointerdown",e=>{audio();
+if(e.pointerType==="mouse"){if(save.settings.mouse)pointerX=pointerPos(e);}
+else{dragging=true;pointerX=pointerPos(e);}});
+const endPointer=e=>{if(e.pointerType!=="mouse"){dragging=false;pointerX=null;}};
+cv.addEventListener("pointerup",endPointer);
+cv.addEventListener("pointercancel",endPointer);
+cv.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+function bindHold(id,key){const el=document.getElementById(id);
+const on=e=>{e.preventDefault();keys[key]=true;},off=e=>{e.preventDefault();keys[key]=false;};
+el.addEventListener("pointerdown",on);el.addEventListener("pointerup",off);
+el.addEventListener("pointerleave",off);el.addEventListener("pointercancel",off);}
+bindHold("leftBtn","touchL");bindHold("rightBtn","touchR");
+document.getElementById("pauseBtn").onclick=()=>{if(G&&G.state==="playing")pauseGame();};
+function pauseGame(){G.state="paused";stopMusic();SFX.click();
+showScreen(`<h2>⏸ Paused</h2><p class="sub">${Math.floor(G.maxAlt)}m • Score ${G.score}</p>
+<button class="btn" onclick="resumeGame()">▶ Resume</button>
+<button class="btn alt" onclick="restartRun()">↻ Restart</button>
+<button class="btn blue" onclick="toggleSound();pauseGame()">${save.settings.sound?"🔊 Sound: On":"🔇 Sound: Off"}</button>
+<button class="btn white" onclick="quitToMenu()">🏠 Main Menu</button>`);}
+function resumeGame(){ui.innerHTML="";if(G){G.state="playing";hud.classList.add("on");document.getElementById("touchBtns").classList.toggle("on",!!save.settings.touchButtons);}startMusic();}
+function quitToMenu(){if(G&&G.state!=="done")finishRunStats();G=null;stopMusic();showMenu();}
+function toggleSound(){save.settings.sound=!save.settings.sound;persist();if(save.settings.sound)startMusic();else stopMusic();}
+/* ================= UI SCREENS ================= */
+function showScreen(html){hud.classList.remove("on");document.getElementById("touchBtns").classList.remove("on");
+ui.innerHTML=`<div class="screen on">${html}</div>`;
+ui.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{audio();SFX.click();}));}
+function wallet(){return`<div class="row"><span class="pill">🪙 ${save.coins}</span><span class="pill">💎 ${save.gems}</span>
+<span class="pill">🔑 ${save.keys}</span><span class="pill">🏅 ${save.tokens}</span></div>`;}
+function showMenu(){G=null;hud.classList.remove("on");checkCharacterUnlocks();
+showScreen(`<h1>DOODLE<br><span class="j">JUMP</span></h1><p class="sub">✏️ Ultimate Arcade Adventure ✏️</p>${wallet()}
+<button class="btn" onclick="showAdventure()">🗺️ Adventure — 10 Worlds</button>
+<button class="btn alt" onclick="startRun('endless')">♾️ Endless Mode</button>
+<div class="row"><button class="btn small blue" onclick="showTime()">⏱️ Time Attack</button>
+<button class="btn small pink" onclick="showDaily()">📅 Daily</button></div>
+<div class="row"><button class="btn small white" onclick="showCharacters()">🐸 Characters</button>
+<button class="btn small white" onclick="showUpgrades()">⬆️ Upgrades</button></div>
+<div class="row"><button class="btn small white" onclick="showMissions()">🎯 Missions</button>
+<button class="btn small white" onclick="showAchievements()">🏆 Awards</button>
+<button class="btn small white" onclick="showStats()">📊 Stats</button></div>
+<div class="row"><button class="btn small white" onclick="showControls()">🎮 Controls</button>
+<button class="btn small white" onclick="showHow()">❓ How to Play</button>
+<button class="btn small white" onclick="showSettings()">⚙️ Settings</button>
+<button class="btn small white" onclick="toggleSound();showMenu()">${save.settings.sound?"🔊":"🔇"}</button></div>
+<p class="note">Best Endless: <b>${save.best.endless}</b> (${save.best.endlessAlt}m) • Character: ${CHARACTERS[save.character].emoji} ${CHARACTERS[save.character].name}</p>`);}
+function showAdventure(world){if(world===undefined){
+showScreen(`<h2>🗺️ Choose a World</h2>${wallet()}<div class="grid">${WORLDS.map((w,i)=>{
+const locked=i>save.unlockedWorld;const stars=Object.keys(save.stars).filter(k=>k.startsWith(i+"-")).reduce((a,k)=>a+save.stars[k],0);
+return`<div class="card ${locked?"lock":""}" ${locked?"":`onclick="showAdventure(${i})"`}>
+<div class="big">${locked?"🔒":w.deco}</div>${w.name}<small>${stars}/30 ⭐ • Boss ${w.bossEmoji}</small></div>`;}).join("")}</div>
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);return;}
+const w=WORLDS[world],unlocked=save.unlockedStage[world]||0;
+showScreen(`<h2>${w.deco} ${w.name}</h2><p class="sub">Boss: ${w.bossEmoji} ${w.boss} (Stage 10)</p>
+<div class="grid">${Array.from({length:10},(_,s)=>{const locked=s>unlocked;const st=save.stars[world+"-"+s]||0;
+return`<div class="card ${locked?"lock":""}" ${locked?"":`onclick="startRun('adventure',{world:${world},stage:${s}})"`}>
+<div class="big">${locked?"🔒":s===9?w.bossEmoji:s+1}</div>${s===9?"BOSS":"Stage "+(s+1)}
+<small>${"⭐".repeat(st)}${"☆".repeat(3-st)} • ${220+world*90+s*45}m</small></div>`;}).join("")}</div>
+<button class="btn white" onclick="showAdventure()">⬅ Worlds</button>`);}
+function showTime(){showScreen(`<h2>⏱️ Time Attack</h2><p class="sub">Climb as high as you can before time runs out.<br>Grab ⏱️ for +5 seconds!</p>
+${[60,120,180].map(t=>`<button class="btn ${t===60?"":"alt"}" onclick="startRun('time',{time:${t}})">${t} seconds <small>(best ${save.best["time"+t]||0})</small></button>`).join("")}
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function showDaily(){const seed=parseInt(todayStr().replace(/-/g,""),10);
+const mods=["No power-ups","Only moving platforms","Heavy gravity","Double enemies","Collect 30 stars"];
+showScreen(`<h2>📅 Daily Challenge</h2><p class="sub">${todayStr()}<br>Today's twist: <b>${mods[seed%mods.length]}</b><br>Best daily score: ${save.best.daily}</p>
+<button class="btn pink" onclick="startRun('daily')">▶ Play Daily</button>
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function showCharacters(){checkCharacterUnlocks();
+showScreen(`<h2>🐸 Characters</h2><div class="grid">${CHARACTERS.map((c,i)=>{const un=save.characters[i];
+return`<div class="card ${save.character===i?"sel":""} ${un?"":"lock"}" ${un?`onclick="save.character=${i};persist();showCharacters()"`:""}>
+<div class="big">${un?c.emoji:"🔒"}</div>${c.name}<small>${un?c.passive:"Unlock: "+c.unlock}</small></div>`;}).join("")}</div>
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function showUpgrades(){showScreen(`<h2>⬆️ Upgrades</h2>${wallet()}<div class="list">${UPGRADES.map(u=>{
+const lvl=upgrade(u.id),cost=lvl>=u.max?null:Math.round(u.base*Math.pow(1.7,lvl));
+return`<div class="item"><div><b>${u.emoji} ${u.name}</b> ${"●".repeat(lvl)}${"○".repeat(u.max-lvl)}<small>${u.desc}</small></div>
+<button class="btn small ${cost&&save.coins>=cost?"":"white"}" ${cost===null||save.coins<cost?"disabled":""} onclick="buyUpgrade('${u.id}')">${cost===null?"MAX":"🪙 "+cost}</button></div>`;}).join("")}</div>
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function buyUpgrade(id){const u=UPGRADES.find(x=>x.id===id),lvl=upgrade(id);
+const cost=Math.round(u.base*Math.pow(1.7,lvl));if(lvl>=u.max||save.coins<cost)return;
+save.coins-=cost;save.upgrades[id]=lvl+1;persist();SFX.power();showUpgrades();}
+function missionList(bucket,defs,kind){return defs.map(m=>{const prog=Math.min(bucket.progress[m.id]||0,m.target);
+const done=prog>=m.target,claimed=bucket.claimed[m.id];
+return`<div class="item"><div><b>${m.name}</b><small>${prog} / ${m.target}</small></div>
+<button class="btn small" ${!done||claimed?"disabled":""} onclick="claimMission('${kind}','${m.id}')">${claimed?"✓ Done":"🪙 "+m.reward}</button></div>`;}).join("");}
+function claimMission(kind,id){const bucket=kind==="daily"?save.missions:save.weekly;
+const defs=kind==="daily"?DAILY_MISSIONS:WEEKLY_MISSIONS;const m=defs.find(x=>x.id===id);
+if(!m||bucket.claimed[id]||(bucket.progress[id]||0)<m.target)return;
+bucket.claimed[id]=true;save.coins+=m.reward;persist();SFX.power();showMissions();}
+function showMissions(){rollMissions();showScreen(`<h2>🎯 Missions</h2>${wallet()}
+<p class="sub">📅 Daily (${save.missions.date})</p><div class="list">${missionList(save.missions,DAILY_MISSIONS,"daily")}</div>
+<p class="sub">🗓️ Weekly (${save.weekly.week})</p><div class="list">${missionList(save.weekly,WEEKLY_MISSIONS,"weekly")}</div>
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function showAchievements(){showScreen(`<h2>🏆 Achievements</h2><div class="list">${ACHIEVEMENTS.map(a=>{
+const done=save.achievements[a.id];return`<div class="item"><div><b>${done?"🏆":"🔒"} ${a.name}</b><small>${a.desc}</small></div>
+<span class="pill">${done?"✓":"🪙 "+a.reward}</span></div>`;}).join("")}</div>
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function showStats(){const s=save.stats;const lb=save.leaderboard.slice(0,8);
+showScreen(`<h2>📊 Statistics</h2><div class="list">
+${[["Best altitude",s.bestAlt+"m"],["Best Endless",save.best.endless+" ("+save.best.endlessAlt+"m)"],
+["Total jumps",s.jumps],["Enemies defeated",s.enemies],["Coins collected",s.coinsTotal],
+["Stages cleared",s.stagesCleared],["Bosses defeated",s.bosses+" / 10"],["Runs played",s.runs],
+["Time played",Math.floor(s.timePlayed/60)+" min"]].map(([k,v])=>`<div class="item"><span>${k}</span><b>${v}</b></div>`).join("")}
+</div><p class="sub">🏅 Local Leaderboard (this device)</p><div class="list">
+${lb.length?lb.map((e,i)=>`<div class="item"><span>#${i+1} ${e.mode} • ${e.date}</span><b>${e.score} (${e.alt}m)</b></div>`).join(""):'<p class="note">No runs yet — go jump!</p>'}
+</div><button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function showControls(){const s=save.settings;
+showScreen(`<h2>🎮 Controls</h2><div class="list">
+<div class="item"><span>⌨️ <b>Keyboard</b> — A/D ya ←/→ move, S/↓ fast-fall, P/Esc pause</span><span class="pill">Always On</span></div>
+<div class="item"><span>🎮 <b>Controller</b> — left stick / D-pad move, Start pause</span>
+<button class="btn small" onclick="save.settings.controller=!save.settings.controller;persist();showControls()">${s.controller?"On":"Off"}</button></div>
+<div class="item"><span>📱 <b>Touch</b> — screen par drag karke move karo</span><span class="pill">Always On</span></div>
+<div class="item"><span>🖱️ <b>Mouse steering</b> (optional)</span>
+<button class="btn small" onclick="save.settings.mouse=!save.settings.mouse;persist();showControls()">${s.mouse?"On":"Off"}</button></div>
+<div class="item"><span>🔘 <b>On-screen buttons</b> (optional)</span>
+<button class="btn small" onclick="save.settings.touchButtons=!save.settings.touchButtons;persist();showControls()">${s.touchButtons?"On":"Off"}</button></div>
+</div><p class="note">Default: keyboard, controller aur touch-drag. Mouse aur screen buttons sirf tab aayenge jab aap yahan se On karoge.</p>
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function showHow(){showScreen(`<h2>❓ How to Play</h2><div class="list">
+<div class="item"><span>🦘 You jump automatically — just steer!</span></div>
+<div class="item"><span>⌨️ <b>A/D</b> or <b>←/→</b> move, <b>S/↓</b> fast-fall, 🎮 controller stick/D-pad bhi chalega</span></div>
+<div class="item"><span>📱 Touch &amp; drag. Mouse / screen buttons optional hain — 🎮 Controls menu se On karo</span></div>
+<div class="item"><span>🔁 Fly off one side, come back on the other</span></div>
+<div class="item"><span>👾 Stomp enemies from above — side hits hurt!</span></div>
+<div class="item"><span>🌀 Springs, 🚀 rockets &amp; power-ups launch you higher</span></div>
+<div class="item"><span>🧨💥👻 Watch for explosive, breaking &amp; vanishing platforms</span></div>
+<div class="item"><span>👑 Stage 10 of each world = boss. Stomp it!</span></div>
+<div class="item"><span>⏸ <b>P</b> or <b>Esc</b> pauses</span></div></div>
+<button class="btn" onclick="startRun('endless')">▶ Play Endless</button>
+<button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+function showSettings(){const s=save.settings;
+showScreen(`<h2>⚙️ Settings</h2><div class="list">
+<div class="item"><span>🔊 Sound effects</span><button class="btn small" onclick="toggleSound();showSettings()">${s.sound?"On":"Off"}</button></div>
+<div class="item"><span>🎵 Music</span><button class="btn small" onclick="save.settings.music=!save.settings.music;persist();showSettings()">${s.music?"On":"Off"}</button></div>
+<div class="item"><span>🔉 Volume</span><input type="range" min="0" max="100" value="${s.volume*100}" oninput="save.settings.volume=this.value/100;persist()"></div>
+<div class="item"><span>🎮 Controls (keyboard / controller / touch / mouse)</span><button class="btn small" onclick="showControls()">Open</button></div>
+<div class="item"><span>🗑️ Reset all progress</span><button class="btn small pink" onclick="if(confirm('Delete ALL progress?')){localStorage.removeItem(SAVE_KEY);location.reload();}">Reset</button></div>
+</div><button class="btn white" onclick="showMenu()">⬅ Back</button>`);}
+showMenu();
+</script>
+</body></html>
